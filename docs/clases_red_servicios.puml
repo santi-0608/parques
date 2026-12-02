@@ -1,0 +1,133 @@
+@startuml clases_red_servicios
+title Clases de la capa de red, servicios y clientes
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+
+class ServidorParques <<Flask-Sock>> {
+  +ruta_ws(ws)
+  +index()
+  +salud()
+}
+
+class ClienteHandler <<Thread>> {
+  +estado : EstadoConexion
+  +jugador : Jugador
+  +run()
+  +enviar(tipo, datos, id)
+  -atender(texto)
+}
+
+enum EstadoConexion {
+  CONECTADO
+  AUTENTICADO
+  EN_LOBBY
+  EN_PARTIDA
+}
+
+class Protocolo <<módulo>> {
+  +decodificar(texto) : Mensaje
+  +codificar(tipo, datos, id) : str
+}
+
+class Contexto {
+  +sesiones : Set<str>
+}
+
+class Lobby
+
+class AuthService {
+  +registrar(nombre, clave)
+  +login(nombre, clave)
+}
+
+class EstadisticasService {
+  +ranking(limite) : list
+  +probabilidad(nombre) : dict
+  +historial(nombre, limite) : list
+}
+
+class Recomendador {
+  +mejor_jugada(estado, opciones) : Recomendacion
+}
+
+class Recomendacion {
+  +opcion_id : int
+  +justificacion : str
+}
+
+class ProveedorIA <<opcional>> {
+  +explicar(opcion, estado) : str
+}
+
+class SincronizadorReloj {
+  +iniciar_ronda(clientes, al_cerrar)
+  +registrar_respuesta(cliente, t_cliente, t_servidor)
+  +olvidar(cliente)
+}
+
+class RondaBerkeley {
+  +registrar(cliente, t_cliente, t_servidor)
+  +cerrar()
+}
+
+class RelojExterno <<API de hora>> {
+  +hora_referencia_ms() : float
+}
+
+interface Repositorio {
+  +crear_usuario(nombre, hash) : bool
+  +obtener_hash(nombre) : str
+  +guardar_partida(resultado)
+  +estadisticas_jugador(nombre) : dict
+  +ranking(limite) : list
+  +historial(nombre, limite) : list
+}
+
+class RepositorioMemoria
+class RepositorioPostgres <<Neon>> {
+  -pool : ConnectionPool
+  +cerrar()
+}
+
+class BotJugador <<cliente externo>> {
+  +conectar()
+  +jugar()
+  +atender(mensaje)
+  +decir(texto)
+  +elegir_local(opciones) : int
+}
+
+class ClienteWeb <<HTML + JS>> {
+  +dibujar()
+  +elegir(opcion_id)
+  +recibir(mensaje)
+}
+
+ServidorParques "1" ..> "*" ClienteHandler : un hilo por conexión
+ServidorParques --> Contexto
+ClienteHandler --> Contexto
+ClienteHandler --> EstadoConexion
+ClienteHandler ..> Protocolo
+
+Contexto *-- AuthService
+Contexto *-- EstadisticasService
+Contexto *-- Recomendador
+Contexto *-- SincronizadorReloj
+Contexto *-- Lobby
+Contexto *-- Repositorio
+
+AuthService --> Repositorio
+EstadisticasService --> Repositorio
+Repositorio <|.. RepositorioMemoria
+Repositorio <|.. RepositorioPostgres
+
+Recomendador ..> Recomendacion : produce
+Recomendador ..> ProveedorIA : justifica
+SincronizadorReloj "1" o-- "*" RondaBerkeley
+SincronizadorReloj --> RelojExterno
+Lobby ..> SincronizadorReloj : ronda previa al inicio
+
+BotJugador ..> ServidorParques : WebSocket
+ClienteWeb ..> ServidorParques : WebSocket
+@enduml

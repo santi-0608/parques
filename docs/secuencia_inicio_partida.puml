@@ -1,0 +1,44 @@
+@startuml secuencia_inicio_partida
+title Inicio de partida: la ronda Berkeley comprueba que todos están conectados
+skinparam shadowing false
+autonumber
+
+actor "Jugador A" as A
+actor "Jugador B" as B
+participant ClienteHandler as CH
+participant Lobby
+participant SincronizadorReloj as Sync
+participant RelojExterno as Reloj
+participant Partida
+
+A -> CH : listo
+CH -> Lobby : listo(jugadorA)
+B -> CH : listo
+CH -> Lobby : listo(jugadorB)
+note over Lobby : Todos listos (2 a 4 jugadores)\nel lobby se bloquea
+
+Lobby -> Sync : iniciar_ronda(clientes, al_cerrar)
+Sync -> Reloj : hora_referencia_ms()
+Reloj --> Sync : t_servidor
+Sync -> A : sync_solicitud(t_servidor)
+Sync -> B : sync_solicitud(t_servidor)
+A -> Sync : sync_respuesta(t_cliente, t_servidor)
+B -> Sync : sync_respuesta(t_cliente, t_servidor)
+note over Sync
+  desfase = t_cliente - (t_servidor + rtt/2)
+  promedio = suma(desfases) / (n + 1)
+  ajuste = promedio - desfase
+end note
+Sync -> A : sync_ajuste(ajuste_ms)
+Sync -> B : sync_ajuste(ajuste_ms)
+Sync -> Lobby : al_cerrar(respondieron)
+
+alt responden al menos 2 jugadores
+  Lobby -> Partida : crea y iniciar()
+  Partida -> A : partida_iniciada, turno_de (tirada inicial)
+  Partida -> B : partida_iniciada, turno_de (tirada inicial)
+else no responden suficientes (vence el plazo)
+  Lobby -> A : sync_fallida
+  note right of Lobby : Quien no respondió sale del lobby;\nlos demás deben confirmar de nuevo
+end
+@enduml

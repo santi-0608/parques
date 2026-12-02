@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parqués – consola de pruebas</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 1.5rem auto; padding: 0 1rem; }
+  textarea, input { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; }
+  #registro { height: 320px; }
+  button { margin: .25rem .25rem .25rem 0; }
+</style>
+</head>
+<body>
+<h1>Consola de pruebas del servidor</h1>
+<p>Placeholder del cliente web: envía mensajes JSON al servidor y muestra lo que responde.</p>
+<textarea id="registro" readonly></textarea>
+<input id="mensaje" value='{"tipo":"login","id":1,"datos":{"nombre":"ana","clave":"1234"}}'>
+<button id="enviar">Enviar</button>
+<button data-ejemplo='{"tipo":"registrar","id":1,"datos":{"nombre":"ana","clave":"1234"}}'>registrar</button>
+<button data-ejemplo='{"tipo":"login","id":2,"datos":{"nombre":"ana","clave":"1234"}}'>login</button>
+<button data-ejemplo='{"tipo":"unirse_lobby","id":3,"datos":{}}'>unirse_lobby</button>
+<button data-ejemplo='{"tipo":"elegir_color","id":4,"datos":{"color":"rojo"}}'>elegir_color</button>
+<button data-ejemplo='{"tipo":"listo","id":5,"datos":{}}'>listo</button>
+<button data-ejemplo='{"tipo":"lanzar_dados","id":6,"datos":{}}'>lanzar_dados</button>
+<script>
+  const registro = document.getElementById('registro');
+  const entrada = document.getElementById('mensaje');
+  const esquema = location.protocol === 'https:' ? 'wss' : 'ws';
+  const ws = new WebSocket(esquema + '://' + location.host + '/ws');
+
+  function anotar(prefijo, texto) {
+    registro.value += prefijo + ' ' + texto + '\n';
+    registro.scrollTop = registro.scrollHeight;
+  }
+  ws.onopen = () => anotar('•', 'conectado');
+  ws.onclose = () => anotar('•', 'desconectado');
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    // Responde automáticamente a la sincronización para probar la ronda Berkeley.
+    if (m.tipo === 'sync_solicitud') {
+      ws.send(JSON.stringify({ tipo: 'sync_respuesta',
+        datos: { t_cliente: Date.now(), t_servidor: m.datos.t_servidor } }));
+    }
+    anotar('←', e.data);
+  };
+  function enviar(texto) { ws.send(texto); anotar('→', texto); }
+  document.getElementById('enviar').onclick = () => enviar(entrada.value);
+  document.querySelectorAll('[data-ejemplo]').forEach((b) =>
+    b.onclick = () => { entrada.value = b.dataset.ejemplo; enviar(b.dataset.ejemplo); });
+</script>
+</body>
+</html>

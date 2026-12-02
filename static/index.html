@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parqués en red</title>
+<style>
+:root{--fondo:#e8edf1;--tinta:#1b2733;--panel:#fff;--linea:#c9d3db;--tablero:#22303c;--acento:#2f6fd1;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+h1,h2{font-family:"Trebuchet MS","Segoe UI",sans-serif;margin:0 0 .6rem;letter-spacing:.01em}
+h1{font-size:1.5rem;margin:0}
+header{display:flex;justify-content:space-between;align-items:center;padding:.8rem 1rem;background:var(--tinta);color:#fff}
+main{max-width:1120px;margin:0 auto;padding:1rem}
+footer{max-width:1120px;margin:0 auto;padding:0 1rem 1rem;font-size:.85rem;color:#52626f}
+.panel{background:var(--panel);border:1px solid var(--linea);border-radius:10px;padding:1rem;margin-bottom:1rem}
+.pequena{max-width:460px;margin:2rem auto}
+.fila{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0}
+label{display:block;margin:.5rem 0}
+input{font:inherit;width:100%;padding:.5rem;border:1px solid var(--linea);border-radius:8px}
+button{font:inherit;padding:.5rem .9rem;border-radius:8px;border:1px solid var(--linea);background:#fff;color:var(--tinta);cursor:pointer}
+button.pri{background:var(--tinta);color:#fff;border-color:var(--tinta)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid var(--acento);outline-offset:2px}
+[hidden]{display:none!important}
+.aviso{min-height:1.4rem;color:#a02525;margin:.4rem 0 0}
+ul,ol{margin:.4rem 0;padding-left:1.2rem}
+ul.sin{list-style:none;padding:0}
+.punto{display:inline-block;width:.85rem;height:.85rem;border-radius:50%;margin-right:.45rem;background:var(--c,#999);vertical-align:-1px}
+.juego{display:grid;grid-template-columns:minmax(0,650px) minmax(280px,1fr);gap:1rem;align-items:start}
+@media(max-width:900px){.juego{grid-template-columns:1fr}}
+canvas{display:block;width:100%;height:auto;background:var(--tablero);border-radius:12px}
+.opciones{display:flex;flex-direction:column;gap:.4rem;margin-top:.5rem}
+.opciones button{text-align:left}
+.opciones button.sugerida{border-color:#1f9d5a;box-shadow:inset 0 0 0 2px #1f9d5a}
+#dados{font-size:3rem;line-height:1;min-height:3.2rem}
+#dados small{font-size:1rem;margin-left:.5rem}
+#registro{max-height:190px;overflow:auto;font-size:.92rem}
+#registro div{padding:.1rem 0;border-bottom:1px solid #eef2f5}
+.turno-mio{font-weight:700}
+dialog{border:1px solid var(--linea);border-radius:12px;padding:1.2rem;max-width:380px}
+dialog::backdrop{background:rgba(20,32,43,.6)}
+</style>
+</head>
+<body>
+<header><h1>Parqués en red</h1><span id="estado-conexion">Conectando…</span></header>
+<main>
+  <section id="acceso" class="panel pequena">
+    <h2>Entrar al juego</h2>
+    <form id="form-acceso">
+      <label>Usuario <input id="nombre" autocomplete="username" maxlength="20" required></label>
+      <label>Clave <input id="clave" type="password" autocomplete="current-password" required></label>
+      <div class="fila"><button class="pri" type="submit">Entrar</button><button type="button" id="btn-registrar">Crear cuenta</button></div>
+    </form>
+    <p class="aviso" id="aviso-acceso" role="alert"></p>
+  </section>
+
+  <section id="menu" class="panel pequena" hidden>
+    <h2 id="saludo"></h2>
+    <div class="fila"><button class="pri" id="btn-jugar">Jugar</button><button id="btn-ranking">Ver ranking</button><button id="btn-prob">Mi probabilidad de ganar</button></div>
+    <p class="aviso" id="aviso-menu" role="alert"></p>
+    <ol id="lista-ranking"></ol>
+  </section>
+
+  <section id="lobby" class="panel pequena" hidden>
+    <h2>Sala de espera</h2>
+    <ul class="sin" id="lobby-jugadores"></ul>
+    <p>Elige el color de tus fichas</p>
+    <div class="fila" id="colores"></div>
+    <div class="fila"><button class="pri" id="btn-listo">Estoy listo</button><button id="btn-salir">Salir de la sala</button></div>
+    <p class="aviso" id="aviso-lobby" role="alert"></p>
+  </section>
+
+  <section id="juego" class="juego" hidden>
+    <canvas id="tablero" width="650" height="650" aria-label="Tablero de parqués"></canvas>
+    <div>
+      <div class="panel"><h2 id="turno-texto">Esperando…</h2><ul class="sin" id="jugadores"></ul></div>
+      <div class="panel">
+        <div id="dados" aria-live="polite"></div>
+        <div class="fila"><button class="pri" id="btn-lanzar" disabled>Lanzar dados</button><button id="btn-recomendar" disabled>Recomendar jugada</button></div>
+        <div class="opciones" id="opciones"></div>
+        <p id="recomendacion" aria-live="polite"></p>
+      </div>
+      <div class="panel">
+        <div id="registro" aria-live="polite"></div>
+        <form id="form-chat"><input id="chat" maxlength="200" placeholder="Escribe un mensaje y pulsa Enter" autocomplete="off"></form>
+      </div>
+    </div>
+  </section>
+
+  <dialog id="fin"><h2 id="fin-titulo"></h2><ol id="fin-lista"></ol><button class="pri" id="btn-volver">Volver al menú</button></dialog>
+</main>
+<footer id="reloj"></footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const ORDEN = ['rojo', 'verde', 'azul', 'amarillo'];
+const COLORES = { rojo: '#d64545', verde: '#2e9d57', azul: '#2f6fd1', amarillo: '#e6b422' };
+const TIPOS = { SALIR_CARCEL: 'sacar de la cárcel', AVANZAR: 'avanzar', ENTRAR_PASILLO: 'entrar al pasillo',
+  LLEGAR_META: 'llegar a la meta', RETIRAR_FICHA: 'llevar a la meta (premio de tres pares)' };
+
+const S = { yo: null, pantalla: 'acceso', lobby: [], partida: null, tablero: null, turno: null, intentos: null,
+  puedeLanzar: false, bloqueado: false, opciones: [], recomendada: null, dados: null };
+
+/* ---------- conexión ---------- */
+const url = new URLSearchParams(location.search).get('ws') ||
+  ((location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.host + '/ws');
+const ws = new WebSocket(url);
+let sigId = 1;
+const pendientes = new Map();
+
+ws.onopen = () => { $('estado-conexion').textContent = 'Conectado'; };
+ws.onclose = () => { $('estado-conexion').textContent = 'Sin conexión. Recarga la página.'; };
+ws.onmessage = (e) => recibir(JSON.parse(e.data));
+
+function enviar(tipo, datos = {}) {
+  if (ws.readyState !== 1) return null;
+  const id = sigId++;
+  ws.send(JSON.stringify({ tipo, id, datos }));
+  return id;
+}
+function pedir(tipo, datos = {}) {
+  return new Promise((ok, fallo) => {
+    const id = enviar(tipo, datos);
+    if (id === null) return fallo({ datos: { mensaje: 'Sin conexión con el servidor' } });
+    pendientes.set(id, { ok, fallo });
+  });
+}
+const textoError = (m) => (m && m.datos && m.datos.mensaje) || 'Error inesperado';
+
+/* ---------- mensajes del servidor ---------- */
+function recibir(m) {
+  const d = m.datos || {};
+  if (m.id != null && pendientes.has(m.id)) {
+    const p = pendientes.get(m.id); pendientes.delete(m.id);
+    return (m.tipo === 'error' ? p.fallo : p.ok)(m);
+  }
+  switch (m.tipo) {
+    case 'error':
+      anotar('Aviso: ' + d.mensaje);
+      S.bloqueado = false; S.puedeLanzar = S.turno === S.yo && !S.opciones.length; refrescar(); break;
+    case 'lobby_estado':
+      S.lobby = d.jugadores;
+      if (S.pantalla !== 'juego') mostrar('lobby');
+      pintarLobby(); break;
+    case 'partida_iniciada':
+      S.tablero = d.tablero; S.dados = null; S.opciones = []; S.turno = null;
+      S.partida = { jugadores: d.jugadores.map((j) => ({ ...j, fichas: [0, 1, 2, 3].map((id) => ({ id, estado: 'CARCEL', casilla: null })) })) };
+      if (!d.reconexion) $('registro').innerHTML = '';
+      mostrar('juego'); anotar(d.reconexion ? 'Volviste a la partida.' : 'La partida comenzó.'); refrescar(); break;
+    case 'jugador_ausente': anotar(`${d.nombre} se desconectó: tiene ${d.segundos} s para volver.`); break;
+    case 'jugador_reconectado': anotar(`${d.nombre} volvió a la partida.`); break;
+    case 'jugador_eliminado': anotar(`${d.nombre} salió de la partida.`); break;
+    case 'sync_fallida':
+      if (d.salio) { mostrar('menu'); aviso('aviso-menu', d.mensaje); } else aviso('aviso-lobby', d.mensaje); break;
+    case 'tirada_inicial':
+      S.dados = [d.dado1, d.dado2]; anotar(`${d.nombre} tiró ${d.total} para decidir quién empieza.`); refrescar(); break;
+    case 'turno_de':
+      S.turno = d.nombre; S.intentos = d.intentos_carcel; S.opciones = []; S.recomendada = null; S.bloqueado = false;
+      S.puedeLanzar = d.nombre === S.yo; $('recomendacion').textContent = ''; refrescar(); break;
+    case 'dados_resultado':
+      S.dados = [d.dado1, d.dado2];
+      anotar(`${d.nombre} sacó ${d.dado1} y ${d.dado2}${d.par ? ' (par)' : ''}.`); refrescar(); break;
+    case 'opciones':
+      S.opciones = d.lista; S.puedeLanzar = false; S.bloqueado = false; refrescar(); break;
+    case 'movimiento': anotar(`${d.nombre} movió la ficha ${d.ficha + 1}.`); break;
+    case 'captura': anotar(`${d.captor} capturó la ficha ${d.capturada.ficha + 1} de ${d.capturada.jugador}.`); break;
+    case 'estado_partida': S.partida.jugadores = d.jugadores; refrescar(); break;
+    case 'chat': anotar(`${d.de}: ${d.texto}`); break;
+    case 'sync_solicitud':   // ronda Berkeley: responder con la hora local
+      ws.send(JSON.stringify({ tipo: 'sync_respuesta', datos: { t_cliente: Date.now(), t_servidor: d.t_servidor } })); break;
+    case 'sync_ajuste':
+      $('reloj').textContent = `Ajuste de reloj (Berkeley): ${d.ajuste_ms > 0 ? '+' : ''}${d.ajuste_ms} ms`; break;
+    case 'partida_terminada': terminar(d); break;
+  }
+}
+
+/* ---------- pantallas ---------- */
+function mostrar(p) {
+  S.pantalla = p;
+  ['acceso', 'menu', 'lobby', 'juego'].forEach((id) => { $(id).hidden = id !== p; });
+  if (p === 'menu') $('saludo').textContent = `Hola, ${S.yo}`;
+}
+const aviso = (id, texto) => { $(id).textContent = texto || ''; };
+
+$('form-acceso').onsubmit = (e) => {
+  e.preventDefault();
+  const nombre = $('nombre').value.trim();
+  S.yo = nombre;
+  pedir('login', { nombre, clave: $('clave').value })
+    .then(() => { aviso('aviso-acceso'); if (S.pantalla === 'acceso') mostrar('menu'); })
+    .catch((m) => { S.yo = null; aviso('aviso-acceso', textoError(m)); });
+};
+$('btn-registrar').onclick = () => {
+  pedir('registrar', { nombre: $('nombre').value.trim(), clave: $('clave').value })
+    .then(() => aviso('aviso-acceso', 'Cuenta creada. Ahora pulsa Entrar.'))
+    .catch((m) => aviso('aviso-acceso', textoError(m)));
+};
+$('btn-jugar').onclick = () => pedir('unirse_lobby').catch((m) => aviso('aviso-menu', textoError(m)));
+$('btn-ranking').onclick = () => pedir('consultar_ranking', { limite: 10 }).then((m) => {
+  const lista = m.datos.jugadores;
+  $('lista-ranking').innerHTML = lista.length
+    ? lista.map((j) => `<li>${esc(j.nombre)}: ${j.victorias} victorias en ${j.partidas} partidas</li>`).join('')
+    : '<li>Todavía no hay partidas jugadas.</li>';
+}).catch((m) => aviso('aviso-menu', textoError(m)));
+$('btn-prob').onclick = () => pedir('consultar_probabilidad', { nombre: S.yo }).then((m) => {
+  const p = m.datos;
+  aviso('aviso-menu', p.probabilidad === null ? 'Aún no has jugado partidas.'
+    : `Has ganado ${p.victorias} de ${p.partidas} partidas (${Math.round(p.probabilidad * 100)} %).`);
+}).catch((m) => aviso('aviso-menu', textoError(m)));
+$('btn-salir').onclick = () => pedir('salir_lobby').then(() => mostrar('menu')).catch((m) => aviso('aviso-lobby', textoError(m)));
+$('btn-listo').onclick = () => pedir('listo').catch((m) => aviso('aviso-lobby', textoError(m)));
+$('btn-volver').onclick = () => { $('fin').close(); mostrar('menu'); };
+$('form-chat').onsubmit = (e) => {
+  e.preventDefault();
+  const texto = $('chat').value.trim();
+  if (texto) enviar('chat', { texto });
+  $('chat').value = '';
+};
+
+function esc(t) { return String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function punto(color) { return `<span class="punto" style="--c:${COLORES[color] || '#999'}"></span>`; }
+function anotar(texto) {
+  const r = $('registro'); const div = document.createElement('div');
+  div.textContent = texto; r.appendChild(div);
+  while (r.children.length > 60) r.removeChild(r.firstChild);
+  r.scrollTop = r.scrollHeight;
+}
+
+/* ---------- lobby ---------- */
+function pintarLobby() {
+  $('lobby-jugadores').innerHTML = S.lobby.map((j) =>
+    `<li>${punto(j.color)}${esc(j.nombre)}${j.listo ? ' (listo)' : ''}</li>`).join('');
+  const mio = S.lobby.find((j) => j.nombre === S.yo) || {};
+  $('colores').innerHTML = '';
+  ORDEN.forEach((c) => {
+    const b = document.createElement('button');
+    b.textContent = c; b.style.background = COLORES[c]; b.style.color = c === 'amarillo' ? '#1b2733' : '#fff';
+    b.disabled = S.lobby.some((j) => j.color === c && j.nombre !== S.yo);
+    b.setAttribute('aria-pressed', String(mio.color === c));
+    if (mio.color === c) b.style.outline = '3px solid #1b2733';
+    b.onclick = () => pedir('elegir_color', { color: c }).catch((m) => aviso('aviso-lobby', textoError(m)));
+    $('colores').appendChild(b);
+  });
+  $('btn-listo').disabled = !mio.color || mio.listo;
+  $('btn-listo').textContent = mio.listo ? 'Esperando a los demás…' : 'Estoy listo';
+}
+
+/* ---------- panel de juego ---------- */
+const CARAS = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+function etiqueta(o) {
+  const destino = o.pasillo != null ? ` (pasillo ${o.pasillo + 1})` : o.destino != null ? ` (casilla ${o.destino})` : '';
+  return `Ficha ${o.ficha + 1}: ${TIPOS[o.tipo] || o.tipo}${destino}${o.captura ? ', captura' : ''}${o.seguro ? ', casilla segura' : ''}`;
+}
+function refrescar() {
+  if (!S.partida) return;
+  const mio = S.turno === S.yo;
+  $('turno-texto').textContent = !S.turno ? 'Esperando…'
+    : mio ? 'Es tu turno' + (S.intentos ? ` (intentos para salir: ${S.intentos})` : '') : `Turno de ${S.turno}`;
+  $('turno-texto').className = mio ? 'turno-mio' : '';
+  $('jugadores').innerHTML = S.partida.jugadores.map((j) => {
+    const meta = j.fichas.filter((f) => f.estado === 'META').length;
+    return `<li>${punto(j.color)}${esc(j.nombre)}${j.nombre === S.yo ? ' (tú)' : ''}: ${meta} en meta${j.nombre === S.turno ? ', juega ahora' : ''}</li>`;
+  }).join('');
+  $('dados').innerHTML = S.dados ? `${CARAS[S.dados[0] - 1]} ${CARAS[S.dados[1] - 1]}<small>${S.dados[0] + S.dados[1]}</small>` : '';
+  $('btn-lanzar').disabled = !S.puedeLanzar;
+  $('btn-recomendar').disabled = !S.opciones.length;
+  $('opciones').innerHTML = '';
+  S.opciones.forEach((o) => {
+    const b = document.createElement('button');
+    b.textContent = etiqueta(o);
+    if (o.opcion_id === S.recomendada) b.className = 'sugerida';
+    b.onclick = () => elegir(o.opcion_id);
+    $('opciones').appendChild(b);
+  });
+  dibujar();
+}
+function elegir(id) {
+  if (S.bloqueado) return;
+  S.bloqueado = true; enviar('mover', { opcion_id: id });
+}
+$('btn-lanzar').onclick = () => { S.puedeLanzar = false; refrescar(); enviar('lanzar_dados'); };
+$('btn-recomendar').onclick = () => pedir('pedir_recomendacion').then((m) => {
+  S.recomendada = m.datos.opcion_id; $('recomendacion').textContent = m.datos.justificacion; refrescar();
+}).catch((m) => anotar('Aviso: ' + textoError(m)));
+
+function terminar(d) {
+  S.partida = null; S.opciones = []; S.puedeLanzar = false;
+  $('fin-titulo').textContent = d.ganador === S.yo ? '¡Ganaste la partida!'
+    : d.ganador ? `Ganó ${d.ganador}` : 'La partida terminó sin ganador';
+  $('fin-lista').innerHTML = d.clasificacion.map((c) => `<li>${esc(c.nombre)}: ${c.fichas_en_meta} fichas en meta</li>`).join('');
+  $('fin').showModal();
+}
+
+/* ---------- tablero (Figura 1 del enunciado) ---------- */
+// Cruz de 4 brazos de 3 columnas, abanicos curvos en las esquinas, pasillos de colores y círculo central.
+// El lienzo mide 650: casilla delgada A=28, casilla ancha W=87. Se dibuja el tramo del rojo (brazo superior)
+// y los demás son ese mismo tramo girado k cuartos de vuelta en sentido antihorario (rojo, amarillo, azul, verde).
+const B = 650, A = 28, W = 87, MID = B / 2, ARM0 = MID - 1.5 * W;   // ARM0: borde izquierdo del brazo superior
+const R0 = ARM0 - 5 * A, R1 = ARM0 + W - 5 * A;                      // radios del abanico (centro en 5A, 5A)
+const ANTI = ['rojo', 'amarillo', 'azul', 'verde'];
+const PINTURA = { rojo: '#e11d1d', verde: '#0a8a2a', azul: '#1a2de0', amarillo: '#f5e60a' };
+const SLOTS = [[62, 62], [132, 62], [62, 132], [132, 132]];          // fichas en la cárcel del rojo (arriba a la izquierda)
+const cv = $('tablero'), g = cv.getContext('2d');
+
+const girar = ([x, y], k) => { let dx = x - MID, dy = y - MID; for (let i = 0; i < k; i++) [dx, dy] = [dy, -dx]; return [MID + dx, MID + dy]; };
+const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+function cuna(cx, cy, r0, r1, a0, a1) {                               // casilla en forma de abanico
+  const arco = (r, desde, hasta) => Array.from({ length: 5 }, (_, i) => {
+    const a = (desde + (hasta - desde) * i / 4) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+  return [...arco(r1, a0, a1), ...arco(r0, a1, a0)];
+}
+const centroide = (pts) => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
+
+function construirGeometria() {
+  const tramo = [{ pts: rect(ARM0, 4 * A, ARM0 + W, 5 * A) }];                                    // 0: salida (columna izquierda del brazo)
+  for (let i = 0; i < 6; i++) tramo.push({ pts: cuna(5 * A, 5 * A, R0, R1, i * 15, (i + 1) * 15) }); // 1-6: abanico
+  for (let m = 4; m >= 0; m--) tramo.push({ pts: rect(m * A, ARM0, (m + 1) * A, ARM0 + W) });      // 7-11: fila superior del brazo izquierdo
+  tramo.push({ pts: rect(0, ARM0 + W, A, ARM0 + 2 * W) });                                        // 12: punta del brazo izquierdo
+  for (let m = 0; m < 4; m++) tramo.push({ pts: rect(m * A, ARM0 + 2 * W, (m + 1) * A, ARM0 + 3 * W) }); // 13-16: fila inferior
+  const geo = { anillo: [], pasillos: {}, carceles: [] };
+  for (let k = 0; k < 4; k++) {
+    tramo.forEach((c, j) => { const pts = c.pts.map((p) => girar(p, k)); geo.anillo[17 * k + j] = { pts, c: centroide(pts), k, j }; });
+    geo.pasillos[ANTI[k]] = Array.from({ length: 7 }, (_, j) => {
+      const pts = rect(ARM0 + W, (j + 1) * A, ARM0 + 2 * W, (j + 2) * A).map((p) => girar(p, k)); return { pts, c: centroide(pts) }; });
+  }
+  return geo;
+}
+const GEO = construirGeometria();
+
+function poligono(pts) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); }
+function dentro([px, py], pts) {
+  let r = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) r = !r;
+  }
+  return r;
+}
+
+function posFicha(j, f) {
+  const k = ANTI.indexOf(j.color);
+  if (f.estado === 'CARCEL') return girar(SLOTS[f.id], k);
+  if (f.estado === 'EN_JUEGO') return GEO.anillo[f.casilla].c;
+  if (f.estado === 'PASILLO') return GEO.pasillos[j.color][f.casilla].c;
+  return girar([MID + (f.id % 2 - 0.5) * 22, MID - 62 + (Math.floor(f.id / 2) - 0.5) * 22], k);   // meta: círculo central
+}
+
+// A dónde lleva una opción: un polígono (casilla o pasillo) o 'meta'.
+function objetivo(o) {
+  const mio = S.partida.jugadores.find((j) => j.nombre === S.yo);
+  if (o.pasillo != null) return GEO.pasillos[mio.color][o.pasillo].pts;
+  if (o.destino != null) return GEO.anillo[o.destino].pts;
+  return o.tipo === 'LLEGAR_META' ? 'meta' : null;
+}
+
+function dibujar() {
+  g.fillStyle = '#f8e8b5'; g.fillRect(0, 0, B, B);
+  const t = S.tablero; if (!t || !S.partida) return;
+  const salidas = new Set(Object.values(t.salidas)), seguros = new Set(t.seguros);
+
+  g.lineWidth = 1; g.strokeStyle = '#5b4a35';
+  GEO.anillo.forEach((c, i) => {
+    const esp = salidas.has(i) || seguros.has(i);
+    poligono(c.pts); g.fillStyle = esp ? '#5a2d12' : '#fff'; g.fill(); g.stroke();
+    if (esp) {
+      g.save(); g.translate(c.c[0], c.c[1]); g.rotate(-c.k * Math.PI / 2 + (c.j === 0 ? 0 : -Math.PI / 2));
+      g.fillStyle = '#f0d5b8'; g.font = 'bold 10px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(salidas.has(i) ? 'SALIDA' : 'SEGURO', 0, 0); g.restore();
+    }
+  });
+  ANTI.forEach((color) => GEO.pasillos[color].forEach((c) => { poligono(c.pts); g.fillStyle = PINTURA[color]; g.fill(); g.stroke(); }));
+  g.beginPath(); g.arc(MID, MID, (B - 16 * A) / 2, 0, 7); g.fillStyle = '#19e6f0'; g.fill(); g.lineWidth = 2; g.stroke();
+  ANTI.forEach((color, k) => SLOTS.forEach((s) => {                      // casillas de la cárcel
+    const [x, y] = girar(s, k); g.beginPath(); g.arc(x, y, 22, 0, 7);
+    g.globalAlpha = 0.3; g.fillStyle = PINTURA[color]; g.fill(); g.globalAlpha = 1; g.lineWidth = 1.5; g.stroke();
+  }));
+
+  S.opciones.forEach((o) => {                                            // destinos posibles; la recomendada va en verde
+    const obj = objetivo(o); if (!obj) return;
+    const rec = o.opcion_id === S.recomendada;
+    g.lineWidth = rec ? 5 : 4; g.strokeStyle = rec ? '#00e676' : '#ff7a00';
+    if (obj === 'meta') { g.beginPath(); g.arc(MID, MID, (B - 16 * A) / 2 - 4, 0, 7); } else poligono(obj);
+    g.stroke();
+  });
+
+  const apilado = {};
+  S.partida.jugadores.forEach((j) => {
+    j.fichas.forEach((f) => {
+      let [px, py] = posFicha(j, f);
+      if (f.estado === 'EN_JUEGO') { const n = apilado[f.casilla] = (apilado[f.casilla] || 0) + 1; px += (n - 1) * 7; py -= (n - 1) * 7; }
+      const movible = j.nombre === S.yo && S.opciones.some((o) => o.ficha === f.id);
+      g.beginPath(); g.arc(px, py, 11, 0, 7); g.fillStyle = PINTURA[j.color]; g.fill();
+      g.lineWidth = 2; g.strokeStyle = movible ? '#ff7a00' : '#111'; g.stroke();
+      g.fillStyle = j.color === 'amarillo' ? '#111' : '#fff'; g.font = 'bold 12px sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(f.id + 1, px, py + 1);
+    });
+  });
+}
+
+cv.addEventListener('click', (e) => {   // clic en un destino resaltado = elegir esa jugada
+  if (!S.partida) return;
+  const r = cv.getBoundingClientRect();
+  const p = [(e.clientX - r.left) / r.width * B, (e.clientY - r.top) / r.height * B];
+  const hits = S.opciones.filter((o) => {
+    const obj = objetivo(o);
+    return obj === 'meta' ? Math.hypot(p[0] - MID, p[1] - MID) < (B - 16 * A) / 2 : obj && dentro(p, obj);
+  });
+  if (hits.length === 1) elegir(hits[0].opcion_id);
+  else if (hits.length > 1) anotar('Varias fichas pueden ir a esa casilla: elige en la lista.');
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+@startuml secuencia_turno
+title Un turno de juego
+skinparam shadowing false
+autonumber
+
+actor "Jugador en turno" as J
+actor "Demás jugadores" as O
+participant ClienteHandler as CH
+participant Partida
+participant GestorTurnos as GT
+participant Dados
+participant Tablero
+participant Recomendador as Rec
+participant Repositorio
+
+J -> CH : lanzar_dados
+CH -> Partida : lanzar_dados(jugador)
+Partida -> GT : es_su_turno(jugador)
+Partida -> Dados : lanzar()
+Dados --> Partida : (d1, d2)
+Partida -> J : dados_resultado
+Partida -> O : dados_resultado
+Partida -> Tablero : movimientos_validos(jugador, d1, d2)
+Tablero --> Partida : opciones (los dados se suman)
+Partida -> J : opciones
+
+opt pide ayuda
+  J -> CH : pedir_recomendacion
+  CH -> Partida : recomendar(jugador)
+  Partida -> Rec : mejor_jugada(estado, opciones)
+  Rec --> J : recomendacion (opcion_id + justificación)
+end
+
+J -> CH : mover(opcion_id)
+CH -> Partida : mover(jugador, opcion_id)
+Partida -> Tablero : aplicar(jugador, opcion)
+Tablero --> Partida : desde, hasta, capturas
+Partida -> J : movimiento, captura, estado_partida
+Partida -> O : movimiento, captura, estado_partida
+
+alt todas las fichas del jugador en la meta
+  Partida -> Repositorio : guardar_partida(resultado)
+  Partida -> J : partida_terminada
+  Partida -> O : partida_terminada
+else sacó par o tres pares seguidos
+  Partida -> J : turno_de (el mismo jugador lanza de nuevo)
+else turno normal
+  Partida -> GT : pasar_turno()
+  Partida -> O : turno_de (siguiente jugador)
+end
+@enduml

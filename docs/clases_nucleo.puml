@@ -1,0 +1,120 @@
+@startuml clases_nucleo
+title Clases del núcleo del juego
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+
+class Lobby {
+  -jugadores : List<Jugador>
+  -iniciando : bool
+  +partida_activa : Partida
+  +partida_en_curso : bool
+  +unirse(jugador)
+  +elegir_color(jugador, color)
+  +listo(jugador)
+  +salir(jugador)
+  +desconectado(jugador)
+  +reconectar(nombre, conexion) : Jugador
+  -sincronizar_y_comenzar()
+}
+
+class Partida {
+  -fase : Fase
+  -gracia_s : float
+  -intentos_carcel : int
+  +iniciar()
+  +lanzar_dados(jugador)
+  +mover(jugador, opcion_id)
+  +recomendar(jugador) : dict
+  +jugador_desconectado(jugador)
+  +jugador_reconectado(jugador, conexion)
+  +buscar_ausente(nombre) : Jugador
+  -expirar_gracia(jugador)
+  -terminar(ganador, motivo)
+}
+
+enum Fase {
+  TIRADA_INICIAL
+  ESPERANDO_LANZAMIENTO
+  ESPERANDO_JUGADA
+  TERMINADA
+}
+
+class GestorTurnos {
+  +turno_actual : Jugador
+  +es_su_turno(jugador) : bool
+  +esperar_turno(jugador, timeout) : bool
+  +pasar_turno(omitir) : Jugador
+}
+
+class Dados {
+  +lanzar() : (int, int)
+  +es_par(d1, d2) : bool
+}
+
+class Tablero {
+  +info() : dict
+  +ocupantes(casilla, excepto) : list
+  +movimientos_validos(jugador, d1, d2) : list
+  +opciones_premio(jugador) : list
+  +aplicar(jugador, opcion) : dict
+}
+
+enum TipoCasilla {
+  NORMAL
+  SEGURO
+  SALIDA
+}
+
+class Jugador {
+  +nombre : str
+  +color : Color
+  +listo : bool
+  +pares_seguidos : int
+  +eliminado : bool
+  +todas_en_carcel() : bool
+  +todas_en_meta() : bool
+  +fichas_en_meta() : int
+  +enviar(tipo, datos)
+}
+
+class Ficha {
+  +id : int
+  +estado : EstadoFicha
+  +casilla : int
+  +enviar_a_carcel()
+}
+
+enum EstadoFicha {
+  CARCEL
+  EN_JUEGO
+  PASILLO
+  META
+}
+
+enum Color {
+  ROJO
+  AMARILLO
+  AZUL
+  VERDE
+}
+
+Lobby "1" --> "0..1" Partida : crea
+Lobby "1" o-- "0..4" Jugador : en espera
+Partida "1" *-- "1" Tablero
+Partida "1" *-- "1" GestorTurnos
+Partida "1" *-- "1" Dados
+Partida "1" o-- "2..4" Jugador
+Partida --> Fase
+Jugador "1" *-- "4" Ficha
+Jugador --> Color
+Ficha --> EstadoFicha
+Tablero ..> Jugador : consulta las fichas
+Tablero ..> TipoCasilla
+
+note right of Tablero
+  Circuito de 68 casillas (4 salidas, 8 seguros)
+  + 4 pasillos de 7 casillas = 96.
+  Los dados se suman.
+end note
+@enduml

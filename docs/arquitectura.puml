@@ -1,0 +1,60 @@
+@startuml arquitectura
+title Arquitectura del Parqués distribuido
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+
+node "Navegador de cada jugador" {
+  [Cliente web\nHTML + JS, tablero en canvas] as Web
+}
+node "Cualquier computador" {
+  [Bot\nbot_parques.py] as Bot
+}
+
+node "Render (plan gratuito)\nUn solo proceso con hilos (gunicorn gthread)" {
+  [Gateway WebSocket\nFlask-Sock, un hilo por cliente\nruta /ws] as GW
+  [ClienteHandler\nvalida el estado y despacha mensajes] as CH
+
+  package "Lógica del juego" {
+    [Lobby\ncupos, colores, bloqueo] as Lobby
+    [Partida\nfases, dados, movimientos,\ndesconexiones] as Partida
+    [GestorTurnos\nCondition / semáforo] as Turnos
+    [Tablero\nFigura 1: 68 casillas + 4 pasillos] as Tablero
+  }
+
+  package "Servicios" {
+    [Autenticación] as Auth
+    [Estadísticas] as Est
+    [Recomendador\nheurísticas] as Rec
+    [Sincronizador\nBerkeley] as Sync
+  }
+}
+
+cloud "Neon" {
+  database "Postgres\nusuarios, partidas,\nparticipantes" as DB
+}
+cloud "API de hora" as Hora
+cloud "API de IA (opcional)" as IA
+
+Web --> GW : wss (JSON)
+Bot --> GW : wss (JSON)
+GW --> CH
+CH --> Lobby
+CH --> Partida
+CH --> Auth
+CH --> Est
+Lobby --> Sync : ronda previa al inicio
+Lobby --> Partida : crea
+Partida --> Turnos
+Partida --> Tablero
+Partida --> Rec
+Auth --> DB
+Est --> DB
+Partida --> DB : guarda el resultado
+Sync --> Hora : hora de referencia
+Rec ..> IA : justificación (opcional)
+
+note bottom of GW
+  El servidor es la autoridad: el cliente solo dibuja
+  y envía acciones; toda la lógica del juego vive aquí.
+end note
+@enduml
