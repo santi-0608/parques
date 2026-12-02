@@ -82,7 +82,7 @@ class BotJugador:
         """Envía y espera la respuesta con el mismo id (solo se usa antes del login)."""
         id_ = self.enviar(tipo, datos)
         while True:
-            texto = self.ws.receive(timeout=10)
+            texto = self.ws.receive(timeout=30)
             if texto is None:
                 raise TimeoutError(f"El servidor no respondió a '{tipo}'")
             m = json.loads(texto)
