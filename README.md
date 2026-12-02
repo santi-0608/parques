@@ -100,7 +100,7 @@ python bot_parques.py --cantidad 3 --repetir            # 3 bots, partida tras p
 python bot_parques.py --pausa 0                         # sin pausas (para pruebas)
 ```
 
-Para la sustentación: un humano + 1 a 3 bots. El bot se ejecuta en cualquier computador con Python
+Para hacer pruebas: un humano + 1 a 3 bots. El bot se ejecuta en cualquier computador con Python
 (solo necesita `simple-websocket`, que ya se instala con Flask-Sock) apuntando a la URL de Render.
 
 ## Base de datos (Neon)
