@@ -50,7 +50,7 @@ Importante: el estado de las partidas vive en memoria, así que **debe haber un 
 `gunicorn.conf.py`); los hilos atienden a los clientes en paralelo. El plan gratuito se duerme tras 15 minutos: antes de
 una demostración usen `python herramientas/despertar.py https://TU-APP.onrender.com`.
 
-## Reglas acordadas con el profesor (ya implementadas)
+## Reglas
 
 - Tablero exactamente como la Figura 1: circuito de 68 casillas (4 salidas, 8 seguros) en sentido antihorario,
   más 4 pasillos de 7 casillas = 96. La numeración y la geometría están documentadas en `parques/tablero.py`.
@@ -65,35 +65,18 @@ una demostración usen `python herramientas/despertar.py https://TU-APP.onrender
   garantiza que todos están conectados al mismo tiempo.
 - Recomendador con reglas heurísticas. Bot externo con chat. Tablero gráfico con la forma de la Figura 1.
 
-Supuestos que el profesor no confirmó (cambiarlos es una línea):
+Reglas no implementadas (cambiarlos es una línea):
 - Llegar a la meta NO exige tirada exacta (`META_EXACTA=1` lo exige). 
 - El premio de los tres pares puede usar fichas que estén en la cárcel («esté donde esté»): `Tablero.opciones_premio`.
 
 Variables de entorno (ver `.env.example`): `DATABASE_URL`, `URL_API_HORA`, `GRACIA_DESCONEXION_S` (60), `TIMEOUT_SINCRONIZACION_S` (5), `META_EXACTA` (0).
 
-## Qué falta
-
-1. Probar el cliente web en el navegador (el dibujo de la cruz se verificó por construcción, no a la vista).
-2. Crear las cuentas de Neon y Render y desplegar siguiendo `docs/DESPLIEGUE.md` (todo el código y la configuración ya están listos).
-3. Elegir la API de hora y definir `URL_API_HORA` (`reloj_externo.py` entiende `unixtime` y fechas ISO 8601; si la API
-   falla usa el reloj del servidor).
-4. Mejorar el recomendador si se quiere (hoy: heurísticas simples).
 
 ## Documentación (`docs/`)
 
 Diagramas en PlantUML (con su PNG): `arquitectura`, `clases_nucleo`, `clases_red_servicios`, `secuencia_inicio_partida`,
 `secuencia_turno`. Se regeneran con `plantuml -tpng docs/*.puml`. Referencia del uso de IA: `docs/referencias_ia.md`.
 
-## Cambios respecto al documento del protocolo (actualizarlo)
-
-- Errores nuevos: `COLOR_INVALIDO`, `COLOR_REQUERIDO`, `USUARIO_YA_CONECTADO`, `FASE_INVALIDA`, `INTERNO`.
-- Mensajes nuevos del servidor: `jugador_ausente`, `jugador_reconectado`, `jugador_eliminado`, `sync_fallida`.
-- `partida_iniciada` trae `reconexion: true` cuando el jugador vuelve a su partida; su `tablero` ahora describe la Figura 1
-  (`num_casillas` 68, `orden_colores`, `salidas`, `entradas`, `seguros`, `longitud_pasillo`).
-- Cada opción de `opciones.lista` incluye `pasillo` (índice dentro del pasillo, o null), `captura` y `seguro`.
-- `movimiento` incluye `estado` (`EN_JUEGO`, `PASILLO` o `META`).
-- `turno_de` incluye `tirada_inicial: true` durante la tirada que decide quién empieza.
-- La ronda `sync_solicitud` / `sync_respuesta` / `sync_ajuste` ocurre ANTES de `partida_iniciada`.
 
 ## Cliente web
 
@@ -102,7 +85,7 @@ probabilidad, lobby con colores, tablero en canvas, dados, jugadas por clic o po
 chat y respuesta a la ronda Berkeley. La consola de mensajes crudos quedó en `static/consola.html`.
 Para probar contra otro servidor: `?ws=ws://host:puerto/ws` al final de la URL.
 
-## Bot (Nota 2)
+## Bot
 
 `bot_parques.py` es un cliente WebSocket que juega como un jugador más: se registra, entra al lobby,
 elige un color libre, se pone listo, responde la ronda Berkeley y en cada turno lanza los dados y
@@ -136,11 +119,3 @@ porque Neon suspende el servidor tras unos minutos sin actividad; la primera con
 un poco y el servidor espera hasta 60 segundos. Si la base no responde al arrancar, el servidor falla con un
 error claro en lugar de caer en silencio a memoria (así no se pierden estadísticas sin darse cuenta).
 
-Pruebas contra Postgres real (usen una rama o proyecto DE PRUEBA; cada prueba usa un esquema propio y lo borra):
-
-```bash
-TEST_DATABASE_URL="postgresql://usuario:clave@host/db?sslmode=require" pytest tests/test_repositorio.py
-```
-
-Verificado en local con Postgres 16 (pruebas de contrato y reinicio del servidor sin perder datos).
-Todavía no se ha probado contra un proyecto real de Neon: háganlo antes de depender de él.
