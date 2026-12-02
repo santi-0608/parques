@@ -59,20 +59,8 @@ git push -u origin main
 - Hay 750 horas gratuitas al mes por cuenta; un servicio dormido no gasta horas.
 - La base de datos gratuita de Render caduca (30 días), por eso se usa Neon.
 
-## 6. Checklist para la sustentación
 
-1. **10 minutos antes:** `python herramientas/despertar.py https://TU-APP.onrender.com` (espera hasta que responda).
-2. Revisar el log de Render: «Usando Postgres».
-3. Abrir los navegadores de los jugadores y probar un login rápido para despertar también la base de datos de Neon.
-4. Tener el bot listo en un computador: `python bot_parques.py --url wss://TU-APP.onrender.com/ws --cantidad 2`.
-5. **No hagan push ni redespliegues durante la demostración** (reinicia el servicio y mata las partidas en curso).
-6. **Plan B** sin internet o si Render falla: el mismo código sirve para la opción 1 del enunciado. En un computador:
-   `python app.py` y los demás abren `http://IP-DEL-COMPUTADOR:5000` en la misma red.
-
-Mantener despierto el servicio los días de la demostración con un ping externo cada ~14 minutos (UptimeRobot o una acción
-programada de GitHub) funciona, pero no es una función oficial de Render: úsenlo solo esos días.
-
-## 7. Problemas frecuentes
+## 6. Problemas frecuentes
 
 | Síntoma | Causa probable |
 |---|---|
